@@ -1,9 +1,9 @@
 #!/bin/bash
 set -Eeuo pipefail
 
-public_port="${PORT:-8080}"
-if ! [[ "$public_port" =~ ^[0-9]+$ ]] || (( public_port < 1 || public_port > 65535 || public_port == 4502 || public_port == 8081 )); then
-    echo "PORT must be a valid TCP port other than 4502 or 8081" >&2
+public_port="${PORT:-10000}"
+if ! [[ "$public_port" =~ ^[0-9]+$ ]] || (( public_port < 1 || public_port > 65535 || public_port == 8080 || public_port == 8081 )); then
+    echo "PORT must be a valid TCP port other than 8080 or 8081" >&2
     exit 1
 fi
 
@@ -21,8 +21,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' TERM INT
 
-# Keep the base image launcher and JVM settings; change only AEM's HTTP port.
-export AEM_START_OPTS="${AEM_START_OPTS//-p 8080/-p 4502}"
+# Keep the base image launcher, JVM settings, and original AEM HTTP port.
 /aem/run-tini.sh &
 pids+=("$!")
 java -Xms16m -Xmx64m --add-modules jdk.httpserver -cp /opt/dummy-backend HelloWorldServer &
@@ -44,14 +43,14 @@ while ((SECONDS < deadline)); do
         fi
     done
     aem_status=$(curl --noproxy '*' --silent --output /dev/null --write-out '%{http_code}' --max-time 2 \
-        http://127.0.0.1:4502/libs/granite/core/content/login.html || true)
+        http://127.0.0.1:8080/libs/granite/core/content/login.html || true)
     if [[ "$aem_status" =~ ^[23][0-9][0-9]$ || "$aem_status" == 401 || "$aem_status" == 403 ]] \
         && curl --noproxy '*' --fail --silent --output /dev/null --max-time 2 http://127.0.0.1:8081/; then
         ready=true
         break
     fi
     if ((SECONDS >= next_report)); then
-        echo "Waiting for AEM on port 4502 (HTTP $aem_status)"
+        echo "Waiting for AEM on port 8080 (HTTP $aem_status)"
         next_report=$((SECONDS + 30))
     fi
     sleep 1

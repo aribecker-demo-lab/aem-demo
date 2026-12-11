@@ -2,9 +2,9 @@
 
 ## Backend Java de prueba en la misma instancia
 
-Nginx escucha en `PORT` (8080 en Render) y dirige `/api` y `/api/*` al proceso Java
+Nginx escucha en `PORT` (10000 en Render) y dirige `/api` y `/api/*` al proceso Java
 independiente en `127.0.0.1:8081`. Todas sus rutas devuelven `Hello World` como texto.
-El resto de las rutas sigue llegando a AEM, que ahora escucha internamente en 4502.
+El resto de las rutas sigue llegando a AEM, que ahora escucha internamente en su puerto original 8080.
 
 - AEM: https://aem-demo-author.onrender.com/
 - Java: https://aem-demo-author.onrender.com/api/hello
