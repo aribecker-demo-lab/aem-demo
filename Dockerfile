@@ -44,6 +44,9 @@ ENV AEM_RUNMODE=-Dsling.run.modes=author,crx3,crx3tar,localdev
 RUN apt-get update \
     && apt-get install -y --no-install-recommends nginx curl \
     && rm -rf /var/lib/apt/lists/*
+# The upstream image includes a MongoDB configuration even for crx3tar. This
+# standalone Author uses its local repository and has no MongoDB service.
+RUN rm -f /aem/crx-quickstart/install/org.apache.jackrabbit.oak.plugins.document.DocumentNodeStoreService.config
 COPY --from=dummy-backend /build/classes/ /opt/dummy-backend/
 COPY deploy/nginx.conf.template /opt/aem-proxy/nginx.conf.template
 COPY --chmod=0755 deploy/start-services.sh /opt/aem-proxy/start-services.sh

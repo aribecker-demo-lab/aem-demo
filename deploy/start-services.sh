@@ -31,6 +31,7 @@ pids+=("$!")
 # Do not open the public proxy until both upstream HTTP servers respond.
 ready=false
 deadline=$((SECONDS + 840))
+next_report=$SECONDS
 while ((SECONDS < deadline)); do
     for pid in "${pids[@]}"; do
         if ! kill -0 "$pid" 2>/dev/null; then
@@ -38,12 +39,16 @@ while ((SECONDS < deadline)); do
             exit 1
         fi
     done
-    aem_status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 2 \
+    aem_status=$(curl --noproxy '*' --silent --output /dev/null --write-out '%{http_code}' --max-time 2 \
         http://127.0.0.1:4502/libs/granite/core/content/login.html || true)
     if [[ "$aem_status" =~ ^[23][0-9][0-9]$ || "$aem_status" == 401 || "$aem_status" == 403 ]] \
-        && curl --fail --silent --output /dev/null --max-time 2 http://127.0.0.1:8081/; then
+        && curl --noproxy '*' --fail --silent --output /dev/null --max-time 2 http://127.0.0.1:8081/; then
         ready=true
         break
+    fi
+    if ((SECONDS >= next_report)); then
+        echo "Waiting for AEM on port 4502 (HTTP $aem_status)"
+        next_report=$((SECONDS + 30))
     fi
     sleep 1
 done
