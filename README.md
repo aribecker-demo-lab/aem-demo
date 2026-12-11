@@ -1,5 +1,18 @@
 # AEM Author y WKND en Render
 
+## Backend Java de prueba en la misma instancia
+
+Nginx escucha en `PORT` (8080 en Render) y dirige `/api` y `/api/*` al proceso Java
+independiente en `127.0.0.1:8081`. Todas sus rutas devuelven `Hello World` como texto.
+El resto de las rutas sigue llegando a AEM, que ahora escucha internamente en 4502.
+
+- AEM: https://aem-demo-author.onrender.com/
+- Java: https://aem-demo-author.onrender.com/api/hello
+
+El arranque espera que ambos servidores respondan antes de abrir el proxy. Si uno
+de los tres procesos termina, se detienen los demás para permitir el reinicio del
+contenedor. El backend tiene un heap máximo de 64 MB. No requiere un servicio nuevo.
+
 Demo con AEM Cloud SDK `2026.2.24464` y WKND Sites `4.0.4`. El Dockerfile descarga el paquete oficial de Adobe, verifica su SHA-256 y lo deja en `crx-quickstart/install` para que Author lo instale al arrancar. El paquete incluye el contenido de muestra.
 
 ## Desplegar

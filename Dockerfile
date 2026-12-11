@@ -1,4 +1,9 @@
 # syntax=docker/dockerfile:1
+FROM maven:3.9.9-eclipse-temurin-17 AS dummy-backend
+WORKDIR /build
+COPY dummy-backend/HelloWorldServer.java ./
+RUN javac --release 17 --add-modules jdk.httpserver -d classes HelloWorldServer.java
+
 FROM maven:3.9.9-eclipse-temurin-17 AS weather-backend
 WORKDIR /build
 COPY weather/pom.xml ./
@@ -36,6 +41,13 @@ FROM docker.io/aemdesign/aem:sdk-2026.2.24464
 
 ENV AEM_RUNMODE=-Dsling.run.modes=author,crx3,crx3tar,localdev
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nginx curl \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=dummy-backend /build/classes/ /opt/dummy-backend/
+COPY deploy/nginx.conf.template /opt/aem-proxy/nginx.conf.template
+COPY --chmod=0755 deploy/start-services.sh /opt/aem-proxy/start-services.sh
+
 COPY --from=content-package /tmp/aem-guides-wknd.all-4.0.4.zip /aem/crx-quickstart/install/
 COPY --from=content-package /tmp/wknd-demo-adventure-1.0.0.zip /aem/crx-quickstart/install/
 COPY --from=lifecycle-backend /build/target/lifecycle-1.0.0.jar /aem/crx-quickstart/install/
@@ -49,3 +61,5 @@ COPY --from=lifecycle-backend /build/lifecycle-timeline.tsv /opt/wknd-diagnostic
 COPY --from=content-package /tmp/content-timeline.tsv /opt/wknd-diagnostics/content-timeline.tsv
 RUN cat /opt/wknd-diagnostics/weather-timeline.tsv /opt/wknd-diagnostics/lifecycle-timeline.tsv /opt/wknd-diagnostics/content-timeline.tsv > /opt/wknd-diagnostics/build-timeline.tsv \
     && printf '%s\tDocker\tAEM image\t—\t—\tBuilding\tStaged\tAEM image layers staged with packages and bundles\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> /opt/wknd-diagnostics/build-timeline.tsv
+
+ENTRYPOINT ["/bin/tini", "--", "/opt/aem-proxy/start-services.sh"]
