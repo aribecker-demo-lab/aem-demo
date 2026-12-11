@@ -27,8 +27,12 @@ export AEM_START_OPTS="${AEM_START_OPTS//-p 8080/-p 4502}"
 pids+=("$!")
 java -Xms16m -Xmx64m --add-modules jdk.httpserver -cp /opt/dummy-backend HelloWorldServer &
 pids+=("$!")
+nginx -c /tmp/aem-nginx.conf -g 'daemon off;' &
+pids+=("$!")
+echo "Proxy listening on port $public_port: /api -> Java, other paths -> AEM"
 
-# Do not open the public proxy until both upstream HTTP servers respond.
+# Bind the public port promptly for Render's port discovery, then track AEM's
+# slower first startup. The Java API is available while AEM initializes.
 ready=false
 deadline=$((SECONDS + 840))
 next_report=$SECONDS
@@ -57,9 +61,7 @@ if [[ "$ready" != true ]]; then
     exit 1
 fi
 
-nginx -c /tmp/aem-nginx.conf -g 'daemon off;' &
-pids+=("$!")
-echo "Proxy ready on port $public_port: /api -> Java, other paths -> AEM"
+echo "AEM and Java backend are ready behind the proxy"
 set +e
 wait -n "${pids[@]}"
 status=$?

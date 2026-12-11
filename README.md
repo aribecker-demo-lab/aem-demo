@@ -9,9 +9,11 @@ El resto de las rutas sigue llegando a AEM, que ahora escucha internamente en 45
 - AEM: https://aem-demo-author.onrender.com/
 - Java: https://aem-demo-author.onrender.com/api/hello
 
-El arranque espera que ambos servidores respondan antes de abrir el proxy. Si uno
-de los tres procesos termina, se detienen los demás para permitir el reinicio del
-contenedor. El backend tiene un heap máximo de 64 MB. No requiere un servicio nuevo.
+El proxy abre el puerto público de inmediato para que Render lo detecte. El backend
+queda disponible mientras AEM completa su primer arranque (puede tardar varios
+minutos). Si uno de los tres procesos termina, se detienen los demás para permitir
+el reinicio del contenedor. El backend tiene un heap máximo de 64 MB y no requiere
+un servicio nuevo.
 
 Demo con AEM Cloud SDK `2026.2.24464` y WKND Sites `4.0.4`. El Dockerfile descarga el paquete oficial de Adobe, verifica su SHA-256 y lo deja en `crx-quickstart/install` para que Author lo instale al arrancar. El paquete incluye el contenido de muestra.
 
