@@ -28,12 +28,31 @@ http {
         proxy_set_header Connection "";
         proxy_read_timeout 300s;
 
+        # Render terminates TLS. Keep our redirects relative to the public origin.
+        absolute_redirect off;
+        location = / {
+            default_type text/html;
+            charset utf-8;
+            return 200 '<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ariel Becker · Demo Lab</title><body style="font:1.2rem system-ui;max-width:40rem;margin:10vh auto;padding:1rem"><h1>Ariel Becker · Demo Lab</h1><p><a href="/aem-author/">AEM Author</a></p><p><a href="/api/hello">API Java de prueba</a></p></body></html>';
+        }
+        location = /aem-author {
+            return 308 /aem-author/$is_args$args;
+        }
+        location ^~ /aem-author/ {
+            proxy_pass http://127.0.0.1:8080/;
+            proxy_redirect http://127.0.0.1:8080/ /aem-author/;
+            proxy_redirect http://$host:8080/ /aem-author/;
+            proxy_redirect ~^(/[^/].*)$ /aem-author$1;
+        }
+
         location = /api {
             proxy_pass http://127.0.0.1:8081/;
         }
         location ^~ /api/ {
             proxy_pass http://127.0.0.1:8081/;
         }
+        # AEM still emits absolute paths for Granite, clientlibs and the editor.
+        # Register other apps with explicit prefixes before this fallback.
         location / {
             proxy_pass http://127.0.0.1:8080;
             proxy_redirect http://127.0.0.1:8080/ /;

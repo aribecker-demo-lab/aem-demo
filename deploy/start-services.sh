@@ -28,7 +28,7 @@ java -Xms16m -Xmx64m --add-modules jdk.httpserver -cp /opt/dummy-backend HelloWo
 pids+=("$!")
 nginx -c /tmp/aem-nginx.conf -g 'daemon off;' &
 pids+=("$!")
-echo "Proxy listening on port $public_port: /api -> Java, other paths -> AEM"
+echo "Proxy listening on port $public_port: / -> Demo Lab, /api -> Java, /aem-author/ and fallback -> AEM"
 
 # Bind the public port promptly for Render's port discovery, then track AEM's
 # slower first startup. The Java API is available while AEM initializes.
