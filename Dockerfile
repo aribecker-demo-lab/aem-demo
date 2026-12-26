@@ -37,6 +37,11 @@ RUN python /tmp/build.py /tmp/aem-guides-wknd.all-4.0.4.zip /tmp/wknd-demo-adven
 RUN printf '%s\tDocker\tWKND and demo packages\t—\t—\tBuilding\tBuilt\tVerified WKND archive and generated FileVault package\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /tmp/content-timeline.tsv
 RUN printf "BUILD WKND: Verified WKND 4.0.4 archive SHA-256\nBUILD DEMO: Generated FileVault content package\n" > /tmp/content-build.log
 
+FROM node:22-bookworm-slim AS market
+WORKDIR /market
+COPY arimarket360/backend/ ./
+RUN node --test server.test.mjs
+
 FROM docker.io/aemdesign/aem:sdk-2026.2.24464
 
 ENV AEM_RUNMODE=-Dsling.run.modes=author,crx3,crx3tar,localdev
@@ -48,6 +53,11 @@ RUN apt-get update \
 # standalone Author uses its local repository and has no MongoDB service.
 RUN rm -f /aem/crx-quickstart/install/org.apache.jackrabbit.oak.plugins.document.DocumentNodeStoreService.config
 COPY --from=dummy-backend /build/classes/ /opt/dummy-backend/
+COPY --from=market /usr/local/bin/node /usr/local/bin/node
+COPY --from=market /market/server.mjs /market/mercadolibre.mjs /opt/market-api/
+RUN node --version
+COPY arimarket360/frontend/ /opt/market-public/arimarket360/
+COPY deploy/market.locations /opt/aem-proxy/market.locations
 COPY deploy/nginx.conf.template /opt/aem-proxy/nginx.conf.template
 COPY --chmod=0755 deploy/start-services.sh /opt/aem-proxy/start-services.sh
 

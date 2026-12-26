@@ -1,0 +1,17 @@
+location = /arimarket360 {
+    return 308 /arimarket360/$is_args$args;
+}
+location ^~ /arimarket360/ {
+    root /opt/market-public;
+    index index.html;
+    autoindex off;
+    add_header X-Content-Type-Options nosniff;
+}
+location = /arimarket360/api {
+    return 308 /arimarket360/api/$is_args$args;
+}
+location ^~ /arimarket360/api/ {
+    client_max_body_size 128k;
+    proxy_pass http://127.0.0.1:3000/api/;
+    proxy_redirect /api/ /arimarket360/api/;
+}

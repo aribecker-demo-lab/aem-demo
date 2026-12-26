@@ -1,0 +1,3 @@
+[submodule "arimarket360"]
+	path = arimarket360
+	url = https://github.com/aribecker-demo-lab/arimarket360.git

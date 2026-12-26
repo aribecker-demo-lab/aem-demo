@@ -5,7 +5,10 @@ error_log /dev/stderr warn;
 events { worker_connections 256; }
 
 http {
-    access_log /dev/stdout;
+    include /etc/nginx/mime.types;
+    # OAuth codes and state belong outside access logs.
+    log_format lab '$remote_addr $request_method $uri $status';
+    access_log /dev/stdout lab;
     client_body_temp_path /tmp/nginx-client;
     proxy_temp_path /tmp/nginx-proxy;
     fastcgi_temp_path /tmp/nginx-fastcgi;
@@ -18,6 +21,29 @@ http {
 
     server {
         listen 0.0.0.0:__PORT__;
+        server_name www.arimarket360.com;
+        return 308 https://arimarket360.com$request_uri;
+    }
+
+    server {
+        listen 0.0.0.0:__PORT__;
+        server_name arimarket360.com;
+        absolute_redirect off;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        location = / { return 302 /arimarket360/$is_args$args; }
+        include /opt/aem-proxy/market.locations;
+        location = /api { return 308 /api/$is_args$args; }
+        location ^~ /api/ {
+            client_max_body_size 128k;
+            proxy_pass http://127.0.0.1:3000/api/;
+        }
+        location / { return 404; }
+    }
+
+    server {
+        listen 0.0.0.0:__PORT__ default_server;
+        include /opt/aem-proxy/market.locations;
         client_max_body_size 100m;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
@@ -33,7 +59,7 @@ http {
         location = / {
             default_type text/html;
             charset utf-8;
-            return 200 '<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ariel Becker · Demo Lab</title><body style="font:1.2rem system-ui;max-width:40rem;margin:10vh auto;padding:1rem"><h1>Ariel Becker · Demo Lab</h1><p><a href="/aem-author/">AEM Author</a></p><p><a href="/api/hello">API Java de prueba</a></p></body></html>';
+            return 200 '<!doctype html><html lang="es"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ariel Becker · Demo Lab</title><body style="font:1.2rem system-ui;max-width:40rem;margin:10vh auto;padding:1rem"><h1>Ariel Becker · Demo Lab</h1><p><a href="/arimarket360/">AriMarket360</a></p><p><a href="/aem-author/">AEM Author</a></p><p><a href="/api/hello">API Java de prueba</a></p></body></html>';
         }
         location = /aem-author {
             return 308 /aem-author/$is_args$args;

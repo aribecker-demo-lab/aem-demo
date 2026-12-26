@@ -2,8 +2,8 @@
 set -Eeuo pipefail
 
 public_port="${PORT:-10000}"
-if ! [[ "$public_port" =~ ^[0-9]+$ ]] || (( public_port < 1 || public_port > 65535 || public_port == 8080 || public_port == 8081 )); then
-    echo "PORT must be a valid TCP port other than 8080 or 8081" >&2
+if ! [[ "$public_port" =~ ^[0-9]+$ ]] || (( public_port < 1 || public_port > 65535 || public_port == 3000 || public_port == 8080 || public_port == 8081 )); then
+    echo "PORT must be a valid TCP port other than 3000, 8080 or 8081" >&2
     exit 1
 fi
 
@@ -21,50 +21,51 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' TERM INT
 
-# Keep the base image launcher, JVM settings, and original AEM HTTP port.
-/aem/run-tini.sh &
+# Each loop owns one child. A slow or restarting Author must not take the shop down.
+supervise() {
+    trap - EXIT
+    child=""
+    stop_child() {
+        if [[ -n "$child" ]]; then
+            kill -TERM "$child" 2>/dev/null || true
+            wait "$child" 2>/dev/null || true
+        fi
+        exit 0
+    }
+    trap stop_child TERM INT
+    while true; do
+        "$@" &
+        child=$!
+        wait "$child" || true
+        child=""
+        echo "$1 exited, restarting in 5s" >&2
+        sleep 5
+    done
+}
+supervise /aem/run-tini.sh &
 pids+=("$!")
-java -Xms16m -Xmx64m --add-modules jdk.httpserver -cp /opt/dummy-backend HelloWorldServer &
+supervise java -Xms16m -Xmx64m --add-modules jdk.httpserver -cp /opt/dummy-backend HelloWorldServer &
+pids+=("$!")
+BIND_HOST=127.0.0.1 PORT=3000 supervise node --max-old-space-size=96 /opt/market-api/server.mjs &
 pids+=("$!")
 nginx -c /tmp/aem-nginx.conf -g 'daemon off;' &
-pids+=("$!")
-echo "Proxy listening on port $public_port: / -> Demo Lab, /api -> Java, /aem-author/ and fallback -> AEM"
+proxy=$!
+pids+=("$proxy")
+echo "Demo Lab proxy listening on $public_port"
 
-# Bind the public port promptly for Render's port discovery, then track AEM's
-# slower first startup. The Java API is available while AEM initializes.
-ready=false
-deadline=$((SECONDS + 840))
-next_report=$SECONDS
-while ((SECONDS < deadline)); do
-    for pid in "${pids[@]}"; do
-        if ! kill -0 "$pid" 2>/dev/null; then
-            echo "An upstream process exited during startup" >&2
-            exit 1
-        fi
-    done
+# Observe readiness without terminating healthy siblings during Author startup.
+while kill -0 "$proxy" 2>/dev/null; do
     aem_status=$(curl --noproxy '*' --silent --output /dev/null --write-out '%{http_code}' --max-time 2 \
         http://127.0.0.1:8080/libs/granite/core/content/login.html || true)
-    if [[ "$aem_status" =~ ^[23][0-9][0-9]$ || "$aem_status" == 401 || "$aem_status" == 403 ]] \
-        && curl --noproxy '*' --fail --silent --output /dev/null --max-time 2 http://127.0.0.1:8081/; then
-        ready=true
+    if [[ "$aem_status" =~ ^[23][0-9][0-9]$ || "$aem_status" == 401 || "$aem_status" == 403 ]]; then
+        echo "AEM ready behind the proxy"
         break
     fi
-    if ((SECONDS >= next_report)); then
-        echo "Waiting for AEM on port 8080 (HTTP $aem_status)"
-        next_report=$((SECONDS + 30))
-    fi
-    sleep 1
+    echo "Waiting for AEM on port 8080 (HTTP $aem_status)"
+    for ((i=0; i<15; i++)); do
+        kill -0 "$proxy" 2>/dev/null || break
+        sleep 2
+    done
 done
-if [[ "$ready" != true ]]; then
-    echo "Timed out waiting for AEM and the dummy backend" >&2
-    exit 1
-fi
-
-echo "AEM and Java backend are ready behind the proxy"
-set +e
-wait -n "${pids[@]}"
-status=$?
-set -e
-# A critical process exiting, even successfully, should restart the container.
-if ((status == 0)); then status=1; fi
-exit "$status"
+wait "$proxy" || true
+exit 1

@@ -14,30 +14,38 @@ para aplicaciones que no sean de confianza.
 - AEM: https://ariel-becker-demo-lab.onrender.com/aem-author/
 - Java: https://ariel-becker-demo-lab.onrender.com/api/hello
 
-Para sumar otra aplicación, incluí los archivos en la imagen y agregá una ruta
-específica a `deploy/nginx.conf.template`. Por ejemplo, si el frontend se compila
-con base `/tienda/` y su API escucha en el puerto interno 3000:
+## AriMarket360
 
-```nginx
-location = /tienda { return 308 /tienda/$is_args$args; }
-location ^~ /tienda/api/ { proxy_pass http://127.0.0.1:3000/api/; }
-location ^~ /tienda/ { root /opt/frontends; index index.html; }
-```
+La tienda se publica en `/arimarket360/` y usa `./api/hello`. Nginx envía
+`/arimarket360/api/*` a Node.js en 127.0.0.1:3000 bajo `/api/*`.
+El host comercial `arimarket360.com` redirige la raíz a la tienda, admite
+`/api/*` directamente y no sirve Author. Vinculá el dominio y www al servicio
+en Render y actualizá los CNAME en Cloudflare al hostname público del laboratorio.
 
-Los archivos irían en `/opt/frontends/tienda/`. Incorporá el proceso de la API
-al arranque y supervisión en `deploy/start-services.sh`. El ejemplo no está activo.
+El código se fija mediante un submódulo privado. Para construir la imagen,
+el usuario Git de Render debe tener acceso a ambos repositorios. En local,
+ejecutá `git submodule update --init` y `node --test arimarket360/backend/server.test.mjs`.
+Para actualizarlo, seleccioná el commit probado dentro del submódulo y registrá
+el puntero en el repositorio principal.
 
-El proxy abre el puerto público de inmediato para que Render lo detecte. El backend
-queda disponible mientras AEM completa su primer arranque (puede tardar varios
-minutos). Si uno de los tres procesos termina, se detienen los demás para permitir
-el reinicio del contenedor. El backend tiene un heap máximo de 64 MB y no requiere
-un servicio nuevo.
+Configurá ML_CLIENT_ID y ML_CLIENT_SECRET como variables privadas de Render.
+Registrá en Mercado Libre las siguientes URLs comerciales:
+
+- https://arimarket360.com/api/mercadolibre/callback (ML_REDIRECT_URI por defecto)
+- https://arimarket360.com/api/mercadolibre/notifications (POST)
+
+Iniciá OAuth en `/api/mercadolibre/login` del dominio comercial. La sesión
+y las notificaciones de prueba viven en memoria y se pierden al reiniciar Node.
+El catálogo es simulado. Para probar sin proveedor, consultá la ruta hello.
+Nginx sirve los archivos estáticos incluso mientras arranca AEM. El script
+reinicia por separado los procesos de Author, Java de prueba y Node si terminan.
+La suspensión de Render detiene todo el servicio.
 
 Demo con AEM Cloud SDK `2026.2.24464` y WKND Sites `4.0.4`. El Dockerfile descarga el paquete oficial de Adobe, verifica su SHA-256 y lo deja en `crx-quickstart/install` para que Author lo instale al arrancar. El paquete incluye el contenido de muestra.
 
 ## Desplegar
 
-- En el servicio existente `ariel-becker-demo-lab`, usá **Manual Deploy → Deploy latest commit** para reconstruir desde `main`.
+- En el servicio existente `aribecker-demo-lab`, usá **Manual Deploy → Deploy latest commit** para reconstruir desde `main`.
 - Para una instancia nueva, importá el repositorio como **Blueprint** en Render. Cambiá el nombre del servicio si ya existe uno con ese nombre. El Blueprint usa un plan pago de 2 CPU y 4 GB de RAM.
 - Cuando finalice la instalación de paquetes, iniciá sesión en Author y abrí `/content/wknd/us/en.html` o buscá **WKND Site** en **Sites**. El primer arranque puede tardar varios minutos.
 
