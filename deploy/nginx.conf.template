@@ -38,6 +38,18 @@ http {
         location = /aem-author {
             return 308 /aem-author/$is_args$args;
         }
+        # Keep the entry point on Author after authentication, not the lab index.
+        location = /aem-author/ {
+            proxy_pass http://127.0.0.1:8080/aem/start.html;
+            proxy_intercept_errors on;
+            error_page 401 = @author_login;
+            proxy_redirect http://127.0.0.1:8080/ /aem-author/;
+            proxy_redirect http://$host:8080/ /aem-author/;
+            proxy_redirect ~^(/[^/].*)$ /aem-author$1;
+        }
+        location @author_login {
+            return 302 /aem-author/libs/granite/core/content/login.html?resource=%2Faem-author%2Faem%2Fstart.html;
+        }
         location ^~ /aem-author/ {
             proxy_pass http://127.0.0.1:8080/;
             proxy_redirect http://127.0.0.1:8080/ /aem-author/;
